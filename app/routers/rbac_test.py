@@ -29,7 +29,7 @@ def initiator_only(
 @router.get("/hod-only")
 def hod_only(
     current_user: User = Depends(require_roles("HOD"))
-):
+    ):
     return {
         "message": "Welcome HOD!",
         "user": current_user.name
