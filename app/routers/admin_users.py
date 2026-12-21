@@ -13,7 +13,7 @@ router = APIRouter(prefix="/admin/users", tags= ["Admin User Management"], depen
 
 
 @router.post("", response_model=AdminUserResponse, status_code=status.HTTP_201_CREATED)
-def create_user(user_data:AdminUserCreate, db:Session=Depends(get_db))
+def create_user(user_data:AdminUserCreate, db:Session=Depends(get_db)):
 
     user = AdminUserService.create_user(db, user_data)
 
@@ -34,12 +34,71 @@ def get_all_users(db:Session= Depends(get_db)):
 
     return [
         {
-              "id" : user.id,
-                "name" : user.name,
-                "email" : user.email,
-                "role" : user.roles.name,
-                "department" : user.departments.name if user.departments else None,
-                "is_active" : user.is_active
+            "id" : user.id,
+            "name" : user.name,
+            "email" : user.email,
+            "role" : user.roles.name,
+            "department" : user.departments.name if user.departments else None,
+            "is_active" : user.is_active
         }
         for user in users
     ]
+
+
+@router.get("/{user_id}", response_model=AdminUserResponse)
+def get_user(user_id:int, db:Session=Depends(get_db)):
+
+    user = AdminUserService.get_user_by_id(user_id, db)
+
+    return {
+        "id" : user.id,
+        "name" : user.name,
+        "email" : user.email,
+        "role" : user.roles.name,
+        "department" : user.departments.name if user.departments else None,
+        "is_active" : user.is_active
+    }
+
+
+@router.put("/{user_id}", response_model=AdminUserResponse)
+def update_user(user_id:int, user_data:AdminUserUpdate, db:Session= Depends(get_db)):
+
+    user = AdminUserService.update_user(user_id, user_data, db)
+
+    return {
+        "id" : user.id,
+        "name" : user.name,
+        "email" : user.email,
+        "role" : user.roles.name,
+        "department" : user.departments.name if user.departments else None,
+        "is_active" : user.is_active
+    }
+
+@router.patch("/{user_id}/status", response_model=AdminUserResponse)
+def update_user_status(
+    user_id: int,
+    status_data: AdminUserStatusUpdate,
+    db: Session = Depends(get_db),
+    current_user: User = Depends(get_current_user)
+):
+
+    user = AdminUserService.update_user_status(
+        db=db,
+        user_id=user_id,
+        is_active=status_data.is_active,
+        current_user_id=current_user.id
+    )
+
+    return {
+        "id": user.id,
+        "name": user.name,
+        "email": user.email,
+        "role": user.role.name,
+        "department": user.department.name if user.department else None,
+        "is_active": user.is_active
+    }
+
+
+
+
+

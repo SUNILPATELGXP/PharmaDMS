@@ -5,6 +5,12 @@ from app.database.db import engine, get_db
 from app.core.config import settings
 from app.routers.auth import router as auth_router
 from app.routers.rbac_test import router as rbac_router
+from app.routers.admin_users import router as admin_router
+from app.routers.departments import router as department_router
+from app.routers.documents import router as document_router
+from app.routers.workflows import router as workflow_router
+from app.routers.document_activity import router as documentActive_router
+from app.routers import sop_pdf
 
 app = FastAPI(title="Pharma DMS API",
     description="Document Management System",
@@ -12,6 +18,12 @@ app = FastAPI(title="Pharma DMS API",
 
 app.include_router(auth_router)
 app.include_router(rbac_router)
+app.include_router(admin_router)
+app.include_router(department_router)
+app.include_router(document_router)
+app.include_router(workflow_router)
+app.include_router(documentActive_router)
+app.include_router(sop_pdf.router)
 
 @app.get("/")
 def home():

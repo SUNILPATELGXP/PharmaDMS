@@ -64,8 +64,8 @@ class AdminUserService:
         statement = (
             select(User)
             .options(
-                selectinload(User.role),
-                selectinload(User.department)
+                selectinload(User.roles),
+                selectinload(User.departments)
             )
             .order_by(User.id.desc())
         )
@@ -78,8 +78,8 @@ class AdminUserService:
         statement = (
             select(User)
             .options(
-                selectinload(User.role),
-                selectinload(User.department)
+                selectinload(User.roles),
+                selectinload(User.departments)
             )
             .where(User.id == user_id)
         )
@@ -95,7 +95,7 @@ class AdminUserService:
         return user
 
     @staticmethod
-    def update_user(db: Session, user_id: int, user_data):
+    def update_user(db: Session, user_id:int, user_data):
 
         user = db.get(User, user_id)
 
