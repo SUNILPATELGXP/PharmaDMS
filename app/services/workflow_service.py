@@ -302,7 +302,7 @@ class WorkflowService:
         document = WorkflowService.get_document(db, document_id)
 
         if (
-            current_user.role.name == "Initiator"
+            current_user.roles.name == "Initiator"
             and document.created_by != current_user.id
         ):
             raise HTTPException(

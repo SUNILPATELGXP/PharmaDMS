@@ -17,3 +17,12 @@ class User(Base):
     roles: Mapped["Role"] = relationship(back_populates="users")
 
     departments: Mapped["Department | None"] = relationship(back_populates="users")
+
+    # Compatibility aliases used by a few existing service modules.
+    @property
+    def role(self):
+        return self.roles
+
+    @property
+    def department(self):
+        return self.departments

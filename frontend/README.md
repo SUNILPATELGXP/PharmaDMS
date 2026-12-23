@@ -1,16 +1,27 @@
-# React + Vite
+# PharmaDMS Frontend
 
-This template provides a minimal setup to get React working in Vite with HMR and some Oxlint rules.
+React + Vite frontend integrated with the FastAPI backend in the parent folder.
 
-Currently, two official plugins are available:
+## Run
 
-- [@vitejs/plugin-react](https://github.com/vitejs/vite-plugin-react/blob/main/packages/plugin-react) uses [Oxc](https://oxc.rs)
-- [@vitejs/plugin-react-swc](https://github.com/vitejs/vite-plugin-react/blob/main/packages/plugin-react-swc) uses [SWC](https://swc.rs/)
+1. Start the FastAPI backend from the project root:
+   `uvicorn app.main:app --reload`
+2. In this folder, install dependencies:
+   `npm install`
+3. Copy `.env.example` to `.env` and set `VITE_API_URL` if your API is not on `http://127.0.0.1:8000`.
+4. Start the frontend:
+   `npm run dev`
 
-## React Compiler
+Open the URL printed by Vite (usually http://localhost:5173).
 
-The React Compiler is not enabled on this template because of its impact on dev & build performances. To add it, see [this documentation](https://react.dev/learn/react-compiler/installation).
+## Connected API areas
 
-## Expanding the Oxlint configuration
+- Authentication: `/auth/login`, `/auth/me`
+- Users: `/admin/users`
+- Departments: `/admin/departments`
+- Documents: `/documents`
+- Workflow: `/documents/{id}/submit`, `/hod-review`, `/qa-review`, `/workflow`
+- Attachments, comments and audit logs: `/documents/{id}/attachments`, `/comments`, `/audit-logs`
+- Downloads: `/attachments/{id}/download`, `/documents/{id}/sop-pdf`
 
-If you are developing a production application, we recommend using TypeScript with type-aware lint rules enabled. Check out the [TS template](https://github.com/vitejs/vite/tree/main/packages/create-vite/template-react-ts) for information on how to integrate TypeScript and Oxlint's TypeScript related rules in your project.
+Role IDs in the create-user form follow the seeded order in `app/seeds/seed.py` (Admin, Initiator, HOD, QA). If roles are recreated with different IDs, update the `roleOptions` constant in `src/App.jsx`.

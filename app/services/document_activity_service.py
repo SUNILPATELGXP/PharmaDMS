@@ -37,7 +37,7 @@ def get_document_access(
             detail="Document not found"
         )
 
-    role_name = current_user.role.name
+    role_name = current_user.roles.name
 
     if role_name == "Initiator" and document.created_by != current_user.id:
         raise HTTPException(
@@ -181,7 +181,7 @@ def delete_attachment(
     attachment = get_attachment(db, attachment_id, current_user)
 
     if (
-        current_user.role.name != "Admin"
+        current_user.roles.name != "Admin"
         and attachment.uploaded_by != current_user.id
     ):
         raise HTTPException(

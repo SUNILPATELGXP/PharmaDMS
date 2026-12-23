@@ -5,8 +5,8 @@ from fastapi import APIRouter, Depends, HTTPException
 from fastapi.responses import FileResponse
 from sqlalchemy.orm import Session
 
-from app.database import get_db
-from app.core.dependencies import get_current_user
+from app.database.db import get_db
+from app.core.security import get_current_user
 from app.models import Document, User
 from app.services.sop_pdf_service import generate_sop_pdf
 
