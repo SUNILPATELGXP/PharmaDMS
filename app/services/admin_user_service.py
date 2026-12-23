@@ -94,9 +94,11 @@ class AdminUserService:
 
         return user
 
-    @staticmethod
-    def update_user(db: Session, user_id:int, user_data):
 
+    @staticmethod
+    def update_user(db: Session, user_id: int, user_data):
+
+        # Get user using URL user_id
         user = db.get(User, user_id)
 
         if not user:
@@ -138,6 +140,7 @@ class AdminUserService:
                     detail="Department not found"
                 )
 
+        # Update user details
         user.name = user_data.name
         user.email = user_data.email
         user.role_id = user_data.role_id

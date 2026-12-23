@@ -9,6 +9,8 @@ import {
 import api, { errorMessage } from "./services/api";
 import { useAuth } from "./context/AuthContext";
 
+const normalizeRole = (value) => String(value?.name || value || "").trim().toLowerCase();
+
 const roleOptions = [
   { id: 1, name: "Admin" },
   { id: 2, name: "Initiator" },
@@ -73,13 +75,13 @@ function Shell({ children }) {
   const { user, logout } = useAuth();
   const [mobileOpen, setMobileOpen] = useState(false);
   const location = useLocation();
-  const role = user?.role;
+  const role = normalizeRole(user?.role);
   const nav = [
-    { to: "/", label: "Overview", icon: LayoutDashboard, roles: ["Admin","Initiator","HOD","QA"] },
-    { to: "/documents", label: "Documents", icon: FileText, roles: ["Admin","Initiator","HOD","QA"] },
-    { to: "/approvals", label: "My Approvals", icon: ClipboardList, roles: ["HOD","QA"] },
-    { to: "/users", label: "User Management", icon: Users, roles: ["Admin"] },
-    { to: "/departments", label: "Departments", icon: Building2, roles: ["Admin"] },
+    { to: "/", label: "Overview", icon: LayoutDashboard, roles: ["admin","initiator","hod","qa"] },
+    { to: "/documents", label: "Documents", icon: FileText, roles: ["admin","initiator","hod","qa"] },
+    { to: "/approvals", label: "My Approvals", icon: ClipboardList, roles: ["hod","qa"] },
+    { to: "/users", label: "User Management", icon: Users, roles: ["admin"] },
+    { to: "/departments", label: "Departments", icon: Building2, roles: ["admin"] },
   ].filter(x => x.roles.includes(role));
   const pageTitle = nav.find(x => x.to === location.pathname)?.label || (location.pathname.includes("/documents/") ? "Document details" : "Workspace");
   return <div className="app-shell">
@@ -105,7 +107,7 @@ function Protected({ children, roles }) {
   const { user, loading } = useAuth();
   if (loading) return <Spinner/>;
   if (!user) return <Navigate to="/login" replace/>;
-  if (roles && !roles.includes(user.role)) return <Navigate to="/" replace/>;
+  if (roles && !roles.map(normalizeRole).includes(normalizeRole(user.role))) return <Navigate to="/" replace/>;
   return children;
 }
 
@@ -120,12 +122,12 @@ function Dashboard() {
   const [departments,setDepartments] = useState([]);
   const [loading,setLoading] = useState(true);
   const [error,setError] = useState("");
-  const role=user.role;
+  const role=normalizeRole(user.role);
   const load=async()=>{setLoading(true);setError("");try{
     const [d,u,dep]=await Promise.all([
       api.get("/documents"),
-      role==="Admin"?api.get("/admin/users"):Promise.resolve({data:[]}),
-      role==="Admin"?api.get("/admin/departments"):Promise.resolve({data:[]})
+      role==="admin"?api.get("/admin/users"):Promise.resolve({data:[]}),
+      role==="admin"?api.get("/admin/departments"):Promise.resolve({data:[]})
     ]);
     setDocs(d.data);setUsers(u.data);setDepartments(dep.data);
   }catch(e){setError(errorMessage(e));}finally{setLoading(false);}};
@@ -142,7 +144,7 @@ function Dashboard() {
     {error&&<div className="alert alert-error"><AlertCircle size={17}/>{error}</div>}
     {loading?<Spinner/>:<>
       <div className="stat-grid">{stats.map(s=><div className="stat-card" key={s.label}><div className={`stat-icon ${s.tone}`}><s.icon size={19}/></div><div className="stat-label">{s.label}</div><div className="stat-value">{s.value}</div><div className="stat-foot">Current workspace</div></div>)}</div>
-      {role==="Admin"&&<div className="stat-grid stat-grid-admin"><div className="mini-stat"><Users/><div><b>{users.length}</b><span>Active user records</span></div></div><div className="mini-stat"><Building2/><div><b>{departments.length}</b><span>Departments</span></div></div></div>}
+      {role==="admin"&&<div className="stat-grid stat-grid-admin"><div className="mini-stat"><Users/><div><b>{users.length}</b><span>Active user records</span></div></div><div className="mini-stat"><Building2/><div><b>{departments.length}</b><span>Departments</span></div></div></div>}
       <div className="section-head"><div><h2>Recent documents</h2><p>Latest documents in your workspace</p></div><Link className="text-link" to="/documents">View all documents →</Link></div>
       {recent.length===0?<Empty title="No documents yet" text="Create your first controlled document to get started."/>:<DocumentTable documents={recent}/>}
       <div className="dashboard-note"><div className="note-icon"><ShieldCheck/></div><div><b>Maintain document compliance</b><p>Use the workflow to route controlled documents through HOD and QA review before they become effective.</p></div></div>
@@ -194,7 +196,7 @@ function DocumentDetail() {
   if(loading)return <Spinner/>;
   if(!doc)return <><Button variant="secondary" onClick={()=>navigate("/documents")}><ArrowLeft size={16}/> Back</Button><div className="alert alert-error">{error||"Document not found"}</div></>;
   const isOwner=doc.created_by===user.id;
-  const canEdit=["Admin","Initiator"].includes(user.role)&&doc.status==="Draft"&&(user.role==="Admin"||isOwner);
+  const canEdit=["admin","initiator"].includes(normalizeRole(user.role))&&doc.status==="Draft"&&(normalizeRole(user.role)==="admin"||isOwner);
   const latest=workflow[workflow.length-1];
   const assigned=latest?.assigned_to===user.id;
   const doAction=async(path,payload={})=>{setBusy(true);setError("");try{await api.post(`/documents/${id}/${path}`,payload);setRemarks("");await load();}catch(e){setError(errorMessage(e));}finally{setBusy(false);}};
@@ -204,18 +206,18 @@ function DocumentDetail() {
   const download=async(url,name)=>{try{const res=await api.get(url,{responseType:"blob"});const href=URL.createObjectURL(res.data);const a=document.createElement("a");a.href=href;a.download=name;a.click();URL.revokeObjectURL(href);}catch(e){setError(errorMessage(e));}};
   const removeAttachment=async aid=>{if(!confirm("Delete this attachment?"))return;try{await api.delete(`/attachments/${aid}`);await load();}catch(e){setError(errorMessage(e));}};
   return <><div className="detail-back"><button className="back-link" onClick={()=>navigate("/documents")}><ArrowLeft size={16}/> All documents</button></div>
-    <div className="detail-heading"><div><div className="eyebrow">{doc.document_number}</div><h1>{doc.title}</h1><div className="detail-meta"><span>{doc.document_type}</span><span>Version {doc.current_version}</span><Status value={doc.status}/></div></div><div className="detail-actions">{doc.status==="Effective"&&<Button variant="secondary" onClick={()=>download(`/documents/${id}/sop-pdf`,`${doc.document_number}.pdf`)}><Download size={16}/> SOP PDF</Button>}{canEdit&&<Button variant="secondary" onClick={()=>setEdit(true)}>Edit draft</Button>}{user.role==="Initiator"&&isOwner&&["Draft","Returned to Initiator"].includes(doc.status)&&<Button disabled={busy} onClick={()=>doAction("submit")}><CheckCircle2 size={16}/> Submit for review</Button>}</div></div>
+    <div className="detail-heading"><div><div className="eyebrow">{doc.document_number}</div><h1>{doc.title}</h1><div className="detail-meta"><span>{doc.document_type}</span><span>Version {doc.current_version}</span><Status value={doc.status}/></div></div><div className="detail-actions">{doc.status==="Effective"&&<Button variant="secondary" onClick={()=>download(`/documents/${id}/sop-pdf`,`${doc.document_number}.pdf`)}><Download size={16}/> SOP PDF</Button>}{canEdit&&<Button variant="secondary" onClick={()=>setEdit(true)}>Edit draft</Button>}{normalizeRole(user.role)==="initiator"&&isOwner&&["Draft","Returned to Initiator"].includes(doc.status)&&<Button disabled={busy} onClick={()=>doAction("submit")}><CheckCircle2 size={16}/> Submit for review</Button>}</div></div>
     {error&&<div className="alert alert-error"><AlertCircle size={17}/>{error}</div>}
     <div className="detail-grid"><div className="detail-main">
       <section className="panel"><div className="panel-head"><h3>Document information</h3><span className="panel-kicker">OVERVIEW</span></div><div className="info-grid"><div><small>Document number</small><b className="mono">{doc.document_number}</b></div><div><small>Document type</small><b>{doc.document_type}</b></div><div><small>Current version</small><b>v{doc.current_version}</b></div><div><small>Created by user ID</small><b>#{doc.created_by}</b></div></div><div className="description-block"><small>Description</small><p>{doc.description||"No description has been provided."}</p></div></section>
       <section className="panel"><div className="panel-head"><h3><Paperclip size={17}/> Attachments</h3><span className="panel-kicker">{attachments.length} FILES</span></div><form className="upload-row" onSubmit={upload}><label className="file-picker"><UploadCloud size={18}/><span>{file?file.name:"Choose PDF, DOC or DOCX (max 10 MB)"}</span><input type="file" accept=".pdf,.doc,.docx" onChange={e=>setFile(e.target.files[0])}/></label><Button disabled={!file||busy}><UploadCloud size={16}/> Upload</Button></form>
-        {attachments.length===0?<div className="inline-empty">No attachments uploaded yet.</div>:<div className="attachment-list">{attachments.map(a=><div className="attachment-item" key={a.id}><div className="file-icon"><FileText size={18}/></div><div className="attachment-meta"><b>{a.file_name}</b><small>{a.file_type||"Document file"} · Uploaded by user #{a.uploaded_by}</small></div><button className="icon-btn" title="Download" onClick={()=>download(`/attachments/${a.id}/download`,a.file_name)}><Download size={17}/></button>{(user.role==="Admin"||a.uploaded_by===user.id)&&<button className="icon-btn danger-icon" title="Delete" onClick={()=>removeAttachment(a.id)}><Trash2 size={16}/></button>}</div>)}</div>}
+        {attachments.length===0?<div className="inline-empty">No attachments uploaded yet.</div>:<div className="attachment-list">{attachments.map(a=><div className="attachment-item" key={a.id}><div className="file-icon"><FileText size={18}/></div><div className="attachment-meta"><b>{a.file_name}</b><small>{a.file_type||"Document file"} · Uploaded by user #{a.uploaded_by}</small></div><button className="icon-btn" title="Download" onClick={()=>download(`/attachments/${a.id}/download`,a.file_name)}><Download size={17}/></button>{(normalizeRole(user.role)==="admin"||a.uploaded_by===user.id)&&<button className="icon-btn danger-icon" title="Delete" onClick={()=>removeAttachment(a.id)}><Trash2 size={16}/></button>}</div>)}</div>}
       </section>
       <section className="panel"><div className="panel-head"><h3><MessageSquare size={17}/> Discussion</h3><span className="panel-kicker">{comments.length} COMMENTS</span></div><form className="comment-form" onSubmit={addComment}><textarea rows="2" value={comment} onChange={e=>setComment(e.target.value)} placeholder="Add a comment or review note..."/><div className="comment-submit"><span className="muted small">Visible to users with document access</span><Button disabled={!comment.trim()||busy}><MessageSquare size={15}/> Add comment</Button></div></form>
         {comments.length===0?<div className="inline-empty">No comments yet.</div>:<div className="comment-list">{comments.map(c=><div className="comment-item" key={c.id}><div className="avatar avatar-small">{c.user_name?.slice(0,1)?.toUpperCase()}</div><div><b>{c.user_name}</b><p>{c.comment}</p></div></div>)}</div>}
       </section>
     </div><div className="detail-side">
-      {(user.role==="HOD"&&doc.status==="Pending HOD"&&assigned)||(user.role==="QA"&&doc.status==="Pending QA"&&assigned)?<section className="panel review-panel"><div className="panel-head"><h3>Review action</h3><span className="panel-kicker">YOUR TASK</span></div><p className="muted">Review the document and provide remarks before taking action.</p><Field label="Review remarks"><textarea rows="3" value={remarks} onChange={e=>setRemarks(e.target.value)} placeholder="Enter review comments..."/></Field><div className="review-buttons">{user.role==="HOD"?<><Button disabled={busy} onClick={()=>doAction("hod-review",{action:"return",remarks})} variant="secondary">Return to Initiator</Button><Button disabled={busy} onClick={()=>doAction("hod-review",{action:"forward",remarks})}>Forward to QA <span>→</span></Button></>:<><Button disabled={busy} onClick={()=>doAction("qa-review",{action:"return",remarks})} variant="secondary">Return to Initiator</Button><Button disabled={busy} onClick={()=>doAction("qa-review",{action:"forward",remarks})}><Check size={16}/> Approve SOP</Button></>}</div></section>:null}
+      {(normalizeRole(user.role)==="hod"&&doc.status==="Pending HOD"&&assigned)||(normalizeRole(user.role)==="qa"&&doc.status==="Pending QA"&&assigned)?<section className="panel review-panel"><div className="panel-head"><h3>Review action</h3><span className="panel-kicker">YOUR TASK</span></div><p className="muted">Review the document and provide remarks before taking action.</p><Field label="Review remarks"><textarea rows="3" value={remarks} onChange={e=>setRemarks(e.target.value)} placeholder="Enter review comments..."/></Field><div className="review-buttons">{normalizeRole(user.role)==="hod"?<><Button disabled={busy} onClick={()=>doAction("hod-review",{action:"return",remarks})} variant="secondary">Return to Initiator</Button><Button disabled={busy} onClick={()=>doAction("hod-review",{action:"forward",remarks})}>Forward to QA <span>→</span></Button></>:<><Button disabled={busy} onClick={()=>doAction("qa-review",{action:"return",remarks})} variant="secondary">Return to Initiator</Button><Button disabled={busy} onClick={()=>doAction("qa-review",{action:"forward",remarks})}><Check size={16}/> Approve SOP</Button></>}</div></section>:null}
       <section className="panel"><div className="panel-head"><h3><Activity size={17}/> Workflow history</h3></div>{workflow.length===0?<div className="inline-empty">No workflow activity yet.</div>:<div className="timeline">{workflow.map((w,i)=><div className="timeline-item" key={w.id}><div className="timeline-dot">{i===workflow.length-1?<CheckCircle2 size={14}/>:<span/>}</div><div><b>{w.stage} · {w.action}</b><small>Assigned user #{w.assigned_to}</small>{w.remarks&&<p>{w.remarks}</p>}</div></div>)}</div>}</section>
       <section className="panel"><div className="panel-head"><h3><Archive size={17}/> Audit trail</h3></div>{audit.length===0?<div className="inline-empty">No audit entries yet.</div>:<div className="audit-list">{audit.map(a=><div className="audit-item" key={a.id}><b>{a.action.replaceAll("_"," ")}</b><small>User #{a.user_id??"System"}</small><p>{a.description}</p></div>)}</div>}</section>
     </div></div>
@@ -225,7 +227,7 @@ function DocumentDetail() {
 
 function Approvals() {
   const {user}=useAuth(); const [docs,setDocs]=useState([]); const [loading,setLoading]=useState(true); const [error,setError]=useState("");
-  const load=async()=>{setLoading(true);try{const {data}=await api.get("/documents");const pending=data.filter(d=>d.status===(user.role==="HOD"?"Pending HOD":"Pending QA"));const assigned=await Promise.all(pending.map(async d=>{try{const res=await api.get(`/documents/${d.id}/workflow`);return res.data.at(-1)?.assigned_to===user.id?d:null;}catch{return null;}}));setDocs(assigned.filter(Boolean));}catch(e){setError(errorMessage(e));}finally{setLoading(false);}};
+  const load=async()=>{setLoading(true);try{const {data}=await api.get("/documents");const pending=data.filter(d=>d.status===(normalizeRole(user.role)==="hod"?"Pending HOD":"Pending QA"));const assigned=await Promise.all(pending.map(async d=>{try{const res=await api.get(`/documents/${d.id}/workflow`);return res.data.at(-1)?.assigned_to===user.id?d:null;}catch{return null;}}));setDocs(assigned.filter(Boolean));}catch(e){setError(errorMessage(e));}finally{setLoading(false);}};
   useEffect(()=>{load();},[]);
   return <><PageHeading eyebrow="DOCUMENT WORKFLOW" title="My approvals" subtitle={`Documents currently waiting for ${user.role} review.`} action={<Button variant="secondary" onClick={load}><RefreshCw size={16}/> Refresh</Button>}/>{error&&<div className="alert alert-error">{error}</div>}{loading?<Spinner/>:docs.length?<DocumentTable documents={docs}/>:<Empty title="You're all caught up" text="There are no documents waiting for your review right now."/>}</>;
 }
